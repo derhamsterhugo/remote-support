@@ -7,7 +7,8 @@ Je ein A-Bock links und rechts unter der Kettenstrebe, kurz vor dem Ausfallende.
 | Parameter | Bedeutung | Standard |
 |---|---|---|
 | `STAY_Z` | Unterkante Kettenstrebe über Boden (Rad steht normal) an der Bockstelle | 152 |
-| `STAY_W` | Breite Kettenstrebe quer | 20 |
+| `STAY_W` | Ovalrohr Kettenstrebe: Breite quer | 18 |
+| `STAY_H` | Ovalrohr Kettenstrebe: Höhe | 26 |
 | `STAY_X` | Mitte–Mitte linke/rechte Kettenstrebe an der Bockstelle | 110 |
 | `LIFT` | Reifen-Bodenfreiheit | 35 |
 

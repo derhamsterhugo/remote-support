@@ -14,14 +14,16 @@ import cadquery as cq
 
 # ---------------- am Rad messen ----------------
 STAY_Z = 152.0    # Unterkante Kettenstrebe über Boden, Rad normal auf dem Boden, an der Bockstelle
-STAY_W = 20.0     # Breite der Kettenstrebe (quer) an der Bockstelle
+STAY_W = 18.0     # Ovalrohr Kettenstrebe: Breite (quer) an der Bockstelle
+STAY_H = 26.0     # Ovalrohr Kettenstrebe: Höhe an der Bockstelle
 STAY_X = 110.0    # Abstand Mitte linke – Mitte rechte Kettenstrebe an der Bockstelle
 LIFT = 35.0       # wie weit das Hinterrad angehoben wird (Reifen über Boden)
 
 # ---------------- Konstruktion ----------------
 LINER = 1.0       # Platz je Seite für Filz/Gummi-Einlage (Lackschutz)
 U_W = STAY_W + 2 * LINER + 1.0
-U_D = 22.0        # Tiefe der U-Aufnahme
+U_H = STAY_H + 2 * LINER + 1.0
+U_D = 0.75 * U_H  # umschließt das Oval bis 3/4 der Höhe
 LEAD = 4.0        # Einführfase oben
 
 T = 34.0          # Bockdicke quer
@@ -71,8 +73,10 @@ def stand(side):
     b = b.union(plate)
 
     # U-Aufnahme mit Fase
-    b = b.cut(cq.Workplane("XY").box(U_W, 2 * TOP_Y + 2, U_D + 1, centered=(True, True, False))
-              .translate((0, 0, SADDLE_Z)))
+    b = b.cut(cq.Workplane("XZ").ellipse(U_W / 2, U_H / 2).extrude(2 * TOP_Y + 2)
+              .translate((0, TOP_Y + 1, SADDLE_Z + U_H / 2)))
+    b = b.cut(cq.Workplane("XY").box(U_W, 2 * TOP_Y + 2, U_D, centered=(True, True, False))
+              .translate((0, 0, SADDLE_Z + U_H / 2)))
     for s in (-1, 1):
         x = s * U_W / 2
         tri = [(x, TOP_Z + 0.01), (x + s * LEAD, TOP_Z + 0.01), (x, TOP_Z - LEAD)]
