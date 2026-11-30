@@ -1,42 +1,45 @@
-"""woom 2 Indoor-Trethilfe – Rad wird nur hineingestellt (kein Werkzeug, kein Achsausbau).
+"""woom 2 Indoor-Trethilfe – Rahmenständer (Hinterrad hängt frei).
 
-Hinterrad: steht zwischen zwei Rollen (608-Lager, M8-Achsen) in einem Bock mit
-seitlichen Führungswangen. Vorderrad: steht in einer Mulde mit Wangen gleicher Höhe.
-Die Wangen halten das Rad aufrecht, die Rollen lassen das Hinterrad frei drehen.
+Je ein A-Bock links und rechts. Die Kettenstrebe wird kurz vor dem Ausfallende
+von oben in eine U-Aufnahme gelegt, das Hinterrad hängt in der Luft.
+Optional verbindet eine Querschiene unter dem Reifen beide Böcke (empfohlen,
+sonst können einzelne Böcke beim Treten seitlich wegkippen).
 
-Koordinaten: X = quer, Y = Fahrtrichtung, Z = oben. Maße in mm. Ausgabe in ./out
+Koordinaten: X = quer (+ = außen), Y = Fahrtrichtung, Z = oben. Maße in mm.
+Ausgabe in ./out
 """
 import math
 import os
 import cadquery as cq
 
-# ---------------- Parameter ----------------
-TIRE_R = 165.0        # Reifen-Außenradius (14x1.40, ETRTO 37-254 ≈ 164 mm) – messen!
-TIRE_W = 37.0         # Reifenbreite
-GAP = 4.5             # Spiel je Seite zwischen Reifen und Wange
-W_IN = TIRE_W + 2 * GAP
+# ---------------- am Rad messen ----------------
+STAY_Z = 152.0    # Unterkante Kettenstrebe über Boden, Rad normal auf dem Boden, an der Bockstelle
+STAY_W = 20.0     # Breite der Kettenstrebe (quer) an der Bockstelle
+STAY_X = 110.0    # Abstand Mitte linke – Mitte rechte Kettenstrebe an der Bockstelle
+LIFT = 35.0       # wie weit das Hinterrad angehoben wird (Reifen über Boden)
 
-CHEEK_T = 14.0        # Wangendicke
-CHEEK_H = 100.0       # Wangenhöhe über Boden
-BASE_T = 8.0          # Bodenplatte
-BASE_X = 280.0        # Breite (Kippstabilität quer), H2D max 350
-REAR_Y = 240.0        # Länge Hinterradbock
-FRONT_Y = 220.0       # Länge Vorderradmulde
-LEAD_IN = 8.0         # Einführschräge oben innen
-RIB_N = 3             # Stützrippen je Wange außen
+# ---------------- Konstruktion ----------------
+LINER = 1.0       # Platz je Seite für Filz/Gummi-Einlage (Lackschutz)
+U_W = STAY_W + 2 * LINER + 1.0
+U_D = 22.0        # Tiefe der U-Aufnahme
+LEAD = 4.0        # Einführfase oben
 
-ROLLER_D = 30.0
-ROLLER_Y = 55.0       # halber Rollenabstand
-ROLLER_Z = BASE_T + ROLLER_D / 2 + 5.0
-BEARING_D = 22.15     # 608
-BEARING_W = 7.0
-WASHER = 1.6          # M8-Scheibe je Seite
-ROLLER_L = W_IN - 2 * WASHER - 0.8
-M8 = 8.4
-M8_NUT_AF = 13.2
+T = 34.0          # Bockdicke quer
+TOP_Y = 18.0      # halbe Kopfbreite längs (passt zwischen Ausfallende und Ständer)
+FOOT_Y = 90.0     # halbe Fußlänge längs
+LEG = 22.0        # Schenkelstärke
+BASE_T = 6.0      # Bodenplatte
+OUT_X = 90.0      # Fußplatte nach außen (Kippsicherheit)
+IN_X = 35.0       # Zunge nach innen für die Querschiene
 
-AXLE_H = ROLLER_Z + math.sqrt((TIRE_R + ROLLER_D / 2) ** 2 - ROLLER_Y ** 2)
-TIRE_BOTTOM = AXLE_H - TIRE_R
+BAR_W = 40.0      # Querschiene (Y)
+BAR_T = 8.0
+M5 = 5.4
+M5_NUT_AF = 8.2
+SLOT = 15.0       # Verstellweg je Seite
+
+SADDLE_Z = STAY_Z + LIFT
+TOP_Z = SADDLE_Z + U_D
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 
@@ -45,75 +48,66 @@ def hexagon(wp, af):
     return wp.polygon(6, af / math.cos(math.pi / 6))
 
 
-def cradle(length):
-    """Bodenplatte + zwei Wangen mit Einführschräge und Außenrippen."""
-    base = (cq.Workplane("XY").box(BASE_X, length, BASE_T, centered=(True, True, False))
-            .edges("|Z").fillet(15))
-    xo = W_IN / 2 + CHEEK_T / 2
-    for s in (-1, 1):
-        cheek = (cq.Workplane("XY").box(CHEEK_T, length, CHEEK_H, centered=(True, True, False))
-                 .translate((s * xo, 0, 0)))
-        base = base.union(cheek)
-        rib_len = 60.0
-        for i in range(RIB_N):
-            y = -length / 2 + 12 + i * (length - 24) / (RIB_N - 1)
-            x0 = s * (W_IN / 2 + CHEEK_T)
-            pts = [(x0, BASE_T), (x0 + s * rib_len, BASE_T), (x0, CHEEK_H - 15)]
-            rib = (cq.Workplane("XZ").polyline(pts).close().extrude(5)
-                   .translate((0, y + 2.5, 0)))
-            base = base.union(rib)
-    for s in (-1, 1):
-        x = s * W_IN / 2
-        pts = [(x, CHEEK_H + 0.01), (x + s * LEAD_IN, CHEEK_H + 0.01), (x, CHEEK_H - LEAD_IN * 2)]
-        ch = (cq.Workplane("XZ").polyline(pts).close().extrude(length + 2)
-              .translate((0, (length + 2) / 2, 0)))
-        base = base.cut(ch)
-    return base
+def yz_prism(pts, x0, x1):
+    return cq.Workplane("YZ").polyline(pts).close().extrude(x1 - x0).translate((x0, 0, 0))
 
 
-def rear_stand():
-    b = cradle(REAR_Y)
+def stand(side):
+    """side = +1 rechts (Antrieb), -1 links. Kettenstrebe liegt bei x = 0."""
+    outer = [(-FOOT_Y, 0), (FOOT_Y, 0), (TOP_Y, TOP_Z), (-TOP_Y, TOP_Z)]
+    b = yz_prism(outer, -T / 2, T / 2)
+
+    # Öffnung im A (spitzbogig, druckt ohne Stützen)
+    k = LEG / math.cos(math.atan((FOOT_Y - TOP_Y) / TOP_Z))
+    apex_z = SADDLE_Z - 35
+    y_at = lambda z: (FOOT_Y - (FOOT_Y - TOP_Y) * z / TOP_Z) - k
+    hole = [(-y_at(BASE_T), BASE_T), (y_at(BASE_T), BASE_T), (0, apex_z)]
+    b = b.cut(yz_prism(hole, -T / 2 - 1, T / 2 + 1))
+
+    # Fußplatte: außen breit, innen Zunge
+    x_out, x_in = side * (T / 2 + OUT_X), -side * (T / 2 + IN_X)
+    plate = (cq.Workplane("XY").box(abs(x_out - x_in), 2 * FOOT_Y, BASE_T, centered=(True, True, False))
+             .edges("|Z").fillet(12).translate(((x_out + x_in) / 2, 0, 0)))
+    b = b.union(plate)
+
+    # U-Aufnahme mit Fase
+    b = b.cut(cq.Workplane("XY").box(U_W, 2 * TOP_Y + 2, U_D + 1, centered=(True, True, False))
+              .translate((0, 0, SADDLE_Z)))
     for s in (-1, 1):
-        b = b.cut(cq.Workplane("XY").box(W_IN, ROLLER_D + 8, BASE_T + 2, centered=(True, True, False))
-                  .translate((0, s * ROLLER_Y, -1)))
-    xo = W_IN / 2 + CHEEK_T
-    for s in (-1, 1):
-        b = b.cut(cq.Workplane("YZ").circle(M8 / 2).extrude(2 * xo + 2)
-                  .translate((-xo - 1, s * ROLLER_Y, ROLLER_Z)))
-        b = b.cut(hexagon(cq.Workplane("YZ"), M8_NUT_AF).extrude(7)
-                  .translate((xo - 6.5, s * ROLLER_Y, ROLLER_Z)))
+        x = s * U_W / 2
+        tri = [(x, TOP_Z + 0.01), (x + s * LEAD, TOP_Z + 0.01), (x, TOP_Z - LEAD)]
+        b = b.cut(cq.Workplane("XZ").polyline(tri).close().extrude(2 * TOP_Y + 2)
+                  .translate((0, TOP_Y + 1, 0)))
+
+    # Bohrung + Muttertasche (unten) in der Zunge
+    xh = -side * (T / 2 + IN_X / 2 + 3)
+    b = b.cut(cq.Workplane("XY").circle(M5 / 2).extrude(BASE_T + 2).translate((xh, 0, -1)))
+    b = b.cut(hexagon(cq.Workplane("XY"), M5_NUT_AF).extrude(4).translate((xh, 0, -0.01)))
     return b
 
 
-def roller():
-    r = cq.Workplane("XY").circle(ROLLER_D / 2).extrude(ROLLER_L)
-    r = r.cut(cq.Workplane("XY").circle(M8 / 2 + 0.6).extrude(ROLLER_L + 2).translate((0, 0, -1)))
-    r = r.cut(cq.Workplane("XY").circle(BEARING_D / 2).extrude(BEARING_W).translate((0, 0, -0.01)))
-    r = r.cut(cq.Workplane("XY").circle(BEARING_D / 2).extrude(BEARING_W)
-              .translate((0, 0, ROLLER_L - BEARING_W + 0.01)))
-    return r
-
-
-def front_stand():
-    b = cradle(FRONT_Y)
-    sad = cq.Workplane("XY").box(W_IN + 0.2, FRONT_Y, TIRE_BOTTOM + 30, centered=(True, True, False))
-    sad = sad.cut(cq.Workplane("YZ").circle(TIRE_R).extrude(W_IN + 2)
-                  .translate((-W_IN / 2 - 1, 0, TIRE_BOTTOM + TIRE_R)))
-    return b.union(sad)
+def crossbar():
+    xh = STAY_X / 2 - (T / 2 + IN_X / 2 + 3)
+    L = 2 * (xh + SLOT + 12)
+    bar = (cq.Workplane("XY").box(L, BAR_W, BAR_T, centered=(True, True, False))
+           .edges("|Z").fillet(8))
+    for s in (-1, 1):
+        bar = bar.cut(cq.Workplane("XY").slot2D(2 * SLOT + M5, M5).extrude(BAR_T + 2)
+                      .translate((s * xh, 0, -1)))
+    return bar
 
 
 PARTS = {
-    "01_hinterrad_rollenbock": rear_stand,
-    "02_rolle_2x": roller,
-    "03_vorderrad_mulde": front_stand,
+    "01_bock_links": lambda: stand(-1),
+    "02_bock_rechts_antrieb": lambda: stand(+1),
+    "03_querschiene": crossbar,
 }
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     for f in os.listdir(OUT):
         os.remove(os.path.join(OUT, f))
-    print(f"Achshöhe {AXLE_H:.1f} mm, Reifen unten {TIRE_BOTTOM:.1f} mm, Innenweite {W_IN:.1f} mm, "
-          f"Rollenlänge {ROLLER_L:.1f} mm")
+    print(f"Auflage Kettenstrebe {SADDLE_Z:.0f} mm, Bockhöhe {TOP_Z:.0f} mm, U-Breite {U_W:.0f} mm")
     for name, fn in PARTS.items():
         part = fn()
         cq.exporters.export(part, os.path.join(OUT, name + ".stl"), tolerance=0.05,
